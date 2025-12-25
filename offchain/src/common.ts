@@ -1,4 +1,4 @@
-import { MeshTxBuilder, MeshWallet, PlutusScript, UTxO } from '@meshsdk/core';
+import { MeshWallet, PlutusScript } from '@meshsdk/core';
 import * as fs from 'fs';
 import * as path from 'path';
 import dotenv from 'dotenv';
@@ -24,7 +24,15 @@ export const getWallet = (mnemonic?: string) => {
     });
   }
   // Fallback to generating a random one
-  return MeshWallet.brew();
+  console.log("No mnemonic provided, generating a new one...");
+  const mnemonicWords = MeshWallet.brew() as unknown as string[]; 
+  return new MeshWallet({
+    networkId: 0,
+    key: {
+      type: 'mnemonic',
+      words: mnemonicWords,
+    }
+  });
 };
 
 export const getScript = (): PlutusScript => {

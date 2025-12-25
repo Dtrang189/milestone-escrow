@@ -6,6 +6,8 @@ use cardano/transaction.{
   InlineDatum, Input, NoDatum, Output, OutputReference, Transaction,
 }
 
+/// The Escrow Datum holds the state of the contract.
+/// It tracks who is involved and the progress of milestones.
 pub type EscrowDatum {
   funder: VerificationKeyHash,
   contractor: VerificationKeyHash,
@@ -15,8 +17,11 @@ pub type EscrowDatum {
   amount_per_milestone: Int,
 }
 
+/// The Redeemer defines the actions that can be taken.
 pub type EscrowAction {
+  /// Release funds for the current milestone to the contractor.
   Release
+  /// Cancel the contract and refund the funder (requires mutual agreement).
   Cancel
 }
 
@@ -27,21 +32,19 @@ validator escrow {
     own_ref: OutputReference,
     self: Transaction,
   ) {
+    // We expect a datum to be present on the script input.
     expect Some(datum) = datum
     let Transaction { outputs, extra_signatories, .. } = self
 
     when redeemer is {
       Release -> {
         // Logic for Release:
-        // 1. Must be signed by Reviewer
-        // 2. Must pay 'amount_per_milestone' to 'contractor'
-        // 3. If remaining milestones > 0, must pay remaining back to script with updated datum
-
+        // 1. **Authorization**: Must be signed by the designated Reviewer.
         let signed_by_reviewer = list.has(extra_signatories, datum.reviewer)
-
         expect signed_by_reviewer
 
-        // Find the output paying to the contractor
+        // 2. **Payment Check**: Must pay 'amount_per_milestone' to the 'contractor'.
+        // We search the transaction outputs for one paying to the contractor's address.
         let payment_to_contractor =
           list.find(
             outputs,
@@ -51,15 +54,15 @@ validator escrow {
               )
             },
           )
-
+        // Ensure such an output exists and verify the amount.
         expect Some(contractor_output) = payment_to_contractor
         let amount_paid = assets.lovelace_of(contractor_output.value)
-
         expect amount_paid >= datum.amount_per_milestone
 
+        // 3. **State Transition**: Handle remaining milestones.
         if datum.current_milestone < datum.milestone_count {
-          // Must send rest back to script
-          // Find script output
+          // Rule: If there are milestones left, the remaining funds must go back to the script.
+          // Find the input corresponding to this script execution to check its value.
           expect Some(own_input) =
             list.find(
               self.inputs,
@@ -67,10 +70,19 @@ validator escrow {
             )
           let own_address = own_input.output.address
 
+          // Find the output that sends funds back to this script address.
           let script_output =
             list.find(outputs, fn(output) { output.address == own_address })
-
           expect Some(continuing_output) = script_output
+          // **Security Check**: Value Preservation.
+          // Ensure that the script keeps at least (Input Value - Amount Paid).
+          // This prevents the transaction from draining the script's funds elsewhere.
+          let own_val = assets.lovelace_of(own_input.output.value)
+          let cont_val = assets.lovelace_of(continuing_output.value)
+          expect cont_val >= own_val - amount_paid
+
+          // **State Update**: Verify the datum on the script output.
+          // It must match the old datum but with 'current_milestone' incremented by 1.
           expect
             list.has(
               [continuing_output.datum],
@@ -83,18 +95,18 @@ validator escrow {
             )
           True
         } else {
-          // Last milestone, we just need to ensure the contractor got paid (already checked)
-          // and we don't care about the rest (consumed/dust)
+          // If this was the last milestone, we don't enforce a continuing output.
+          // The contract ends, and any dust can be claimed by the transaction builder (or contractor).
           True
         }
       }
 
       Cancel -> {
         // Logic for Cancel:
-        // 1. Must be signed by Funder AND Reviewer (Simulating 'dispute resolution' or 'mutual agreement')
+        // This is a safety mechanism. Ideally, it requires agreement from both parties.
+        // We enforce that BOTH the Funder and the Reviewer must sign to cancel.
         let signed_by_funder = list.has(extra_signatories, datum.funder)
         let signed_by_reviewer = list.has(extra_signatories, datum.reviewer)
-
         signed_by_funder && signed_by_reviewer
       }
     }

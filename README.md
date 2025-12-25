@@ -31,9 +31,10 @@ This project serves as a proof-of-work for the following skills:
     - Implements checks for signatures, output values, and correct addresses.
     - Prevents unauthorized access to funds.
 
-3.  **Off-Chain Integration (MeshSDK)**:
+3.  **Off-Chain Integration (MeshSDK v1.9.0)**:
     - Includes TypeScript scripts (`offchain/src`) to interact with the contract.
-    - Demonstrates ability to build transactions, manage wallets, and query the chain.
+    - Demonstrates ability to use the latest **MeshTxBuilder** to construct complex Plutus V3 transactions.
+    - Implements robust wallet management and transaction signing.
 
 ## Directory Structure
 
@@ -55,5 +56,5 @@ This project serves as a proof-of-work for the following skills:
 4.  **Off-chain Interaction**:
     - Navigate to `offchain/`
     - `npm install`
-    - Configure `.env` (see `offchain/src/common.ts`)
-    - Run `npx ts-node src/lock.ts` or `src/release.ts`
+    - (Optional) Configure `.env` with a Blockfrost Key (see `offchain/src/common.ts` for setup)
+    - Run `npx ts-node src/release.ts` to see the transaction builder in action (mock mode).
