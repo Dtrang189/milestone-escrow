@@ -1,8 +1,10 @@
 use aiken/collection/list
 use aiken/crypto.{VerificationKeyHash}
-use cardano/address.{Address, Script}
+use cardano/address.{Address, Script, VerificationKey}
 use cardano/assets
-use cardano/transaction.{Output, OutputReference, Transaction}
+use cardano/transaction.{
+  InlineDatum, Input, NoDatum, Output, OutputReference, Transaction,
+}
 
 pub type EscrowDatum {
   funder: VerificationKeyHash,
@@ -101,4 +103,90 @@ validator escrow {
   else(_) {
     fail
   }
+}
+
+// Tests
+
+test release_success() {
+  let funder = #"00000000000000000000000000000000000000000000000000000001"
+  let contractor = #"00000000000000000000000000000000000000000000000000000002"
+  let reviewer = #"00000000000000000000000000000000000000000000000000000003"
+  let datum =
+    EscrowDatum {
+      funder,
+      contractor,
+      reviewer,
+      milestone_count: 2,
+      current_milestone: 1,
+      amount_per_milestone: 1000,
+    }
+
+  let own_ref = OutputReference { transaction_id: #"00", output_index: 0 }
+  // Script Input
+  let script_address =
+    Address { payment_credential: Script(#"99"), stake_credential: None }
+  let own_input =
+    Input {
+      output_reference: own_ref,
+      output: Output {
+        address: script_address,
+        value: assets.zero,
+        datum: InlineDatum(datum),
+        reference_script: None,
+      },
+    }
+
+  // Outputs
+  let contractor_output =
+    Output {
+      address: Address {
+        payment_credential: VerificationKey(contractor),
+        stake_credential: None,
+      },
+      value: assets.from_lovelace(1000),
+      datum: NoDatum,
+      reference_script: None,
+    }
+  let script_output =
+    Output {
+      address: script_address,
+      value: assets.from_lovelace(1000),
+      // Remaining funds
+      datum: InlineDatum(EscrowDatum { ..datum, current_milestone: 2 }),
+      reference_script: None,
+    }
+
+  let tx =
+    Transaction {
+      ..transaction.placeholder,
+      inputs: [own_input],
+      outputs: [contractor_output, script_output],
+      extra_signatories: [reviewer],
+    }
+
+  escrow.spend(Some(datum), Release, own_ref, tx)
+}
+
+test cancel_success() {
+  let funder = #"00000000000000000000000000000000000000000000000000000001"
+  let contractor = #"00000000000000000000000000000000000000000000000000000002"
+  let reviewer = #"00000000000000000000000000000000000000000000000000000003"
+  let datum =
+    EscrowDatum {
+      funder,
+      contractor,
+      reviewer,
+      milestone_count: 2,
+      current_milestone: 1,
+      amount_per_milestone: 1000,
+    }
+
+  let own_ref = OutputReference { transaction_id: #"00", output_index: 0 }
+  let tx =
+    Transaction {
+      ..transaction.placeholder,
+      extra_signatories: [funder, reviewer],
+    }
+
+  escrow.spend(Some(datum), Cancel, own_ref, tx)
 }
