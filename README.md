@@ -1,66 +1,59 @@
-# milestone-escrow
+# Milestone Escrow Smart Contract
 
-Write validators in the `validators` folder, and supporting functions in the `lib` folder using `.ak` as a file extension.
+This project implements a **Milestone-based Escrow System** on the Cardano blockchain using **Aiken**. It is designed to demonstrate the technical competencies required for a **Cardano Catalyst Milestone Reviewer**.
 
-```aiken
-validator my_first_validator {
-  spend(_datum: Option<Data>, _redeemer: Data, _output_reference: Data, _context: Data) {
-    True
-  }
-}
-```
+## Project Overview
 
-## Building
+The core functionality ensures that funds allocated for a project are only released when specific milestones are achieved and verified by a designated reviewer.
 
-```sh
-aiken build
-```
+- **Actors**:
 
-## Configuring
+  - `Funder`: The entity providing the funds (e.g., Catalyst Treasury).
+  - `Contractor`: The entity doing the work (e.g., Proposal Team).
+  - `Reviewer`: The trusted entity verifying the milestone (e.g., Value Milestone Reviewer).
 
-**aiken.toml**
+- **Logic**:
+  - Funds are locked in the contract with a `Datum` specifying the milestone schedule.
+  - **Release**: Requires a signature from the `Reviewer`. Releases `amount_per_milestone` to the `Contractor` and updates the `Datum` to increment the `current_milestone`.
+  - **Cancel**: Allows the `Funder` to reclaim remaining funds, but requires `Reviewer` approval (simulating dispute resolution or agreement).
 
-```toml
-[config.default]
-network_id = 41
-```
+## Technical Relevance to Milestone Reviewer Role
 
-Or, alternatively, write conditional environment modules under `env`.
+This project serves as a proof-of-work for the following skills:
 
-## Testing
+1.  **Understanding of E-UTxO Model**:
 
-You can write tests in any module using the `test` keyword. For example:
+    - The contract verifies state transitions (Datum updates) to ensure legitimate progress through milestones.
+    - It handles UTxO consumption and creation (spending script input, creating continuing output).
 
-```aiken
-use config
+2.  **Smart Contract Security**:
 
-test foo() {
-  config.network_id + 1 == 42
-}
-```
+    - Implements checks for signatures, output values, and correct addresses.
+    - Prevents unauthorized access to funds.
 
-To run all tests, simply do:
+3.  **Off-Chain Integration (MeshSDK)**:
+    - Includes TypeScript scripts (`offchain/src`) to interact with the contract.
+    - Demonstrates ability to build transactions, manage wallets, and query the chain.
 
-```sh
-aiken check
-```
+## Directory Structure
 
-To run only tests matching the string `foo`, do:
+- `validators/`: Aiken smart contract code.
+- `offchain/`: Node.js project for off-chain interaction using MeshSDK.
+- `plutus.json`: Generated CIP-57 blueprint.
 
-```sh
-aiken check -m foo
-```
+## How to Run
 
-## Documentation
-
-If you're writing a library, you might want to generate an HTML documentation for it.
-
-Use:
-
-```sh
-aiken docs
-```
-
-## Resources
-
-Find more on the [Aiken's user manual](https://aiken-lang.org).
+1.  **Install Aiken**: `aiken --version`
+2.  **Build Contract**:
+    ```bash
+    aiken build
+    ```
+3.  **Run Tests**:
+    ```bash
+    aiken check
+    ```
+4.  **Off-chain Interaction**:
+    - Navigate to `offchain/`
+    - `npm install`
+    - Configure `.env` (see `offchain/src/common.ts`)
+    - Run `npx ts-node src/lock.ts` or `src/release.ts`
